@@ -190,11 +190,24 @@ def test_auto_transitions_and_timeout_trigger_disabled() -> None:
     assert machine.may_trigger("timeout") is False
     assert machine.available_triggers() == ["above"]
 
-    assert "to_DONE" not in machine.events
-    assert "timeout" not in machine.events
     assert machine.trigger("to_DONE") is False
     assert machine.trigger("timeout") is False
     assert machine.state == "IDLE"
+
+
+def test_set_state_and_self_transition() -> None:
+    """Test StateMachine.set_state validation and reflexive transitions."""
+    cfg = parse_fsm_schema(DRYER_SCHEMA)
+    machine = StateMachine(cfg)
+
+    machine.set_state("RUNNING")
+    assert machine.state == "RUNNING"
+    assert machine.may_trigger("pulse") is True
+    assert machine.trigger("pulse") is True
+    assert machine.state == "RUNNING"
+
+    with pytest.raises(ValueError, match="Unknown state"):
+        machine.set_state("BOGUS")
 
 
 def test_parse_explicit_ignore_triggers() -> None:

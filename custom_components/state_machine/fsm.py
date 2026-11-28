@@ -1,12 +1,10 @@
-"""Finite State Machine domain model, validation, and runtime wrapper."""
+"""Finite State Machine domain model, validation, and runtime."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 from typing import Any
-
-from transitions import Machine, State
 
 DEFAULT_FSM_SCHEMA: dict[str, Any] = {
     "state": {"status": "IDLE"},
@@ -170,33 +168,46 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
     )
 
 
-class StateMachine(Machine):
-    """Finite State Machine wrapper backed by pytransitions."""
-
-    state: str
+class StateMachine:
+    """Pure-Python Finite State Machine runtime."""
 
     def __init__(self, fsm_config: FsmConfig) -> None:
-        """Initialize the state machine without auto-transitions or threads."""
-        super().__init__(
-            states=[State(name) for name in fsm_config.states],
-            transitions=fsm_config.transitions,
-            initial=fsm_config.initial,
-            auto_transitions=False,
-            ignore_invalid_triggers=True,
-        )
+        """Initialize the state machine from a validated configuration."""
         self._fsm_config = fsm_config
+        self.state: str = fsm_config.initial
+        self.states: dict[str, str] = {s: s for s in fsm_config.states}
+        self._transition_map: dict[str, dict[str, str]] = {}
+        for transition in fsm_config.transitions:
+            source = transition["source"]
+            trigger_name = transition["trigger"]
+            dest = transition["dest"]
+            self._transition_map.setdefault(source, {})[trigger_name] = dest
+
+    def set_state(self, state: str) -> None:
+        """Force the state machine into a valid state."""
+        if state not in self.states:
+            raise ValueError(f"Unknown state: {state!r}")
+        self.state = state
 
     def has_trigger(self, trigger: str) -> bool:
         """Return whether the trigger is defined in the FSM configuration."""
         return trigger in self._fsm_config.user_triggers
 
+    def may_trigger(self, trigger: str) -> bool:
+        """Return whether the trigger is valid from the current state."""
+        return trigger in self._transition_map.get(self.state, {})
+
+    def trigger(self, trigger: str) -> bool:
+        """Execute a trigger if valid from the current state."""
+        dest = self._transition_map.get(self.state, {}).get(trigger)
+        if dest is None:
+            return False
+        self.state = dest
+        return True
+
     def available_triggers(self) -> list[str]:
         """Return sorted triggers valid from the current state."""
-        return sorted(
-            t
-            for t in self.get_triggers(self.state)
-            if t in self._fsm_config.user_triggers
-        )
+        return sorted(self._transition_map.get(self.state, ()))
 
     def get_timeout(self, state: str | None = None) -> TimeoutSpec | None:
         """Return the timeout specification for the given or current state."""
