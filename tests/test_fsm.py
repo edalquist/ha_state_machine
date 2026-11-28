@@ -190,11 +190,24 @@ def test_auto_transitions_and_timeout_trigger_disabled() -> None:
     assert machine.may_trigger("timeout") is False
     assert machine.available_triggers() == ["above"]
 
-    assert "to_DONE" not in machine.events
-    assert "timeout" not in machine.events
     assert machine.trigger("to_DONE") is False
     assert machine.trigger("timeout") is False
     assert machine.state == "IDLE"
+
+
+def test_set_state_and_self_transition() -> None:
+    """Test StateMachine.set_state validation and reflexive transitions."""
+    cfg = parse_fsm_schema(DRYER_SCHEMA)
+    machine = StateMachine(cfg)
+
+    machine.set_state("RUNNING")
+    assert machine.state == "RUNNING"
+    assert machine.may_trigger("pulse") is True
+    assert machine.trigger("pulse") is True
+    assert machine.state == "RUNNING"
+
+    with pytest.raises(ValueError, match="Unknown state"):
+        machine.set_state("BOGUS")
 
 
 def test_parse_explicit_ignore_triggers() -> None:
@@ -245,3 +258,116 @@ def test_parse_explicit_ignore_triggers() -> None:
     assert machine.may_trigger("on") is False
     assert machine.may_trigger("low") is True
     assert machine.available_triggers() == ["low"]
+
+
+def test_parse_wildcard_transitions_and_overrides() -> None:
+    """Test '*' wildcard transitions, state overrides, and explicit ignores."""
+    cfg = parse_fsm_schema(
+        {
+            "state": {"status": "OFF"},
+            "transitions": {
+                "*": {
+                    "power_off": "OFF",
+                    "fault": "ERROR",
+                    "noop": None,
+                },
+                "OFF": {
+                    "power_off": "",
+                    "start": "RUNNING",
+                },
+                "RUNNING": {
+                    "fault": "RECOVERING",
+                    "finish": "DONE",
+                },
+            },
+        }
+    )
+
+    assert "*" not in cfg.states
+    assert cfg.states == ["OFF", "ERROR", "RUNNING", "RECOVERING", "DONE"]
+    assert cfg.user_triggers == frozenset(
+        {"power_off", "fault", "noop", "start", "finish"}
+    )
+
+    machine = StateMachine(cfg)
+    assert machine.available_triggers() == ["fault", "start"]
+    assert machine.may_trigger("power_off") is False
+    assert machine.may_trigger("noop") is False
+
+    # Move to RUNNING: state-specific 'fault' overrides '*' -> RECOVERING
+    assert machine.trigger("start") is True
+    assert machine.available_triggers() == ["fault", "finish", "power_off"]
+    assert machine.trigger("fault") is True
+    assert machine.state == "RECOVERING"
+
+    # Terminal/implicit state RECOVERING inherits both '*' transitions
+    assert machine.available_triggers() == ["fault", "power_off"]
+    assert machine.trigger("power_off") is True
+    assert machine.state == "OFF"
+
+    # Terminal/implicit state DONE inherits '*' transitions
+    machine.set_state("DONE")
+    assert machine.available_triggers() == ["fault", "power_off"]
+    assert machine.trigger("fault") is True
+    assert machine.state == "ERROR"
+
+
+def test_parse_wildcard_only_transitions() -> None:
+    """Test schema with only initial state and '*' wildcard transitions."""
+    cfg = parse_fsm_schema(
+        {
+            "state": {"status": "IDLE"},
+            "transitions": {
+                "*": {"reset": "IDLE", "panic": "FAULT"},
+            },
+        }
+    )
+    assert cfg.states == ["IDLE", "FAULT"]
+    machine = StateMachine(cfg)
+    assert machine.available_triggers() == ["panic", "reset"]
+    assert machine.trigger("panic") is True
+    assert machine.state == "FAULT"
+    assert machine.trigger("reset") is True
+    assert machine.state == "IDLE"
+
+
+@pytest.mark.parametrize(
+    ("bad_schema", "expected_key"),
+    [
+        (
+            {"state": {"status": "*"}, "transitions": {"A": {"go": "B"}}},
+            "no_state_or_status",
+        ),
+        (
+            {"state": {"status": "A"}, "transitions": {"A": {"go": "*"}}},
+            "invalid_transitions",
+        ),
+        (
+            {"state": {"status": "A"}, "transitions": {"*": {"go": "*"}}},
+            "invalid_transitions",
+        ),
+        (
+            {
+                "state": {"status": "A"},
+                "transitions": {"A": {"timeout": {"after": 5, "to": "*"}}},
+            },
+            "invalid_timeout",
+        ),
+        (
+            {
+                "state": {"status": "A"},
+                "transitions": {"*": {"timeout": {"after": 5, "to": "A"}}},
+            },
+            "invalid_timeout",
+        ),
+        (
+            {"state": {"status": "A"}, "transitions": {"*": {"noop": ""}}},
+            "no_transitions",
+        ),
+    ],
+)
+def test_parse_wildcard_invalid_schemas(bad_schema: Any, expected_key: str) -> None:
+    """Test invalid wildcard usages raise FsmValidationError with expected keys."""
+    with pytest.raises(FsmValidationError) as exc_info:
+        parse_fsm_schema(bad_schema)
+    assert exc_info.value.error_key == expected_key

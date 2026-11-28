@@ -18,6 +18,14 @@ Creates helper sensors whose state is backed by a Finite State Machine (FSM), al
 
 ## Configuration
 
+### Creating & Editing a State Machine
+
+1. Go to **Settings -> Devices & Services -> Helpers** and click **Create Helper -> State Machine**.
+2. Enter a **State Machine Name** (for example, `Dryer`, which creates `sensor.dryer`).
+3. Edit the **State Machine Configuration** directly in the UI—the editor starts pre-populated with a working YAML example and accepts either YAML or JSON.
+4. Home Assistant stores the configuration in the helper's config entry options. You can update it anytime from the helper's **Configure** button.
+5. To test transitions manually, open **Developer Tools -> Actions**, select `state_machine.trigger` (or `state_machine.set_state`), target your `sensor.<name>` entity, and enter a trigger name.
+
 Configured via a schema close to Node-RED's [Finite State Machine](https://flows.nodered.org/node/node-red-contrib-finite-statemachine) using either YAML or JSON in the integration config/options flow.
 
 A special `timeout` rule is supported on any state for time-based automatic transitions (`after` in seconds, `to` destination state). Terminal states with no outgoing transitions can be specified as `{}` or implicitly referenced as a destination state.
@@ -28,6 +36,29 @@ A special `timeout` rule is supported on any state for time-based automatic tran
 - **Self-transition (`trigger: CURRENT_STATE`)**: Remains in the current state and **resets** any active `timeout` timer.
 - **Explicitly ignored trigger (`trigger: ""` or `trigger: null` / blank in YAML)**: Registers the trigger name as valid on the FSM while treating it as a no-op in that state. Firing it is silently ignored and does **not** reset active timeouts.
 - **Omitted vs. undefined triggers**: Triggers omitted from the current state (but defined elsewhere in the FSM) are also silently ignored without resetting timeouts, whereas triggers not defined anywhere in the FSM raise a validation error.
+
+#### Wildcard Transitions (`"*"`)
+
+Use `"*"` as a source state key under `transitions` to define global transitions that apply from any state without repeating them under every state:
+
+- State-specific transitions take precedence over `"*"` for that state.
+- State-specific explicit ignores (`""` or `null`) suppress a `"*"` transition in that state (without resetting active timeouts).
+- `timeout` rules are not supported under `"*"`, and `"*"` cannot be used as `state.status` or as a destination state.
+
+```yaml
+state:
+  status: OFF
+transitions:
+  "*":
+    power_off: OFF
+  OFF:
+    power_off: ""   # already off; ignore without resetting any timer
+    start: RUNNING
+  RUNNING:
+    pause: PAUSED
+  PAUSED:
+    resume: RUNNING
+```
 
 ### Example Config
 
@@ -143,6 +174,27 @@ actions:
                 mode: only_home_then_away
 mode: queued
 max: 10
+```
+
+## Debug Logging
+
+Because State Machine helpers are created under **Helpers**, debug logging is configured via Home Assistant's `logger` integration rather than a per-device integration toggle.
+
+Add to `configuration.yaml`:
+
+```yaml
+logger:
+  default: info
+  logs:
+    custom_components.state_machine: debug
+```
+
+Or enable it temporarily without restarting via **Developer Tools -> Actions** using `logger.set_level`:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.state_machine: debug
 ```
 
 ## Related Software

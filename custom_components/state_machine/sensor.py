@@ -8,11 +8,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Self
 
-import transitions
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
@@ -255,12 +254,7 @@ class StateMachineSensorEntity(RestoreEntity, SensorEntity):
             )
             return
 
-        try:
-            transitioned = self._machine.trigger(trigger)
-        except transitions.core.MachineError as exc:
-            raise HomeAssistantError(
-                f"Failed to execute trigger '{trigger}' on '{self.entity_id}': {exc}"
-            ) from exc
+        transitioned = self._machine.trigger(trigger)
 
         if transitioned:
             self._previous_state = pre_state

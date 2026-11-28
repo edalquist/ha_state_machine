@@ -1,12 +1,12 @@
-"""Finite State Machine domain model, validation, and runtime wrapper."""
+"""Finite State Machine domain model, validation, and runtime."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
-from transitions import Machine, State
+WILDCARD_STATE: Final = "*"
 
 DEFAULT_FSM_SCHEMA: dict[str, Any] = {
     "state": {"status": "IDLE"},
@@ -64,6 +64,10 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
         raise FsmValidationError(
             "no_state_or_status", "Schema does not specify a non-empty 'state.status'"
         )
+    if initial == WILDCARD_STATE:
+        raise FsmValidationError(
+            "no_state_or_status", "Initial 'state.status' cannot be wildcard '*'"
+        )
 
     transitions_obj = schema.get("transitions")
     if not isinstance(transitions_obj, dict) or not transitions_obj:
@@ -78,6 +82,8 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
     transitions: list[dict[str, str]] = []
     timeouts: dict[str, TimeoutSpec] = {}
     user_triggers: set[str] = set()
+    wildcard_transitions: dict[str, str] = {}
+    explicit_overrides: set[tuple[str, str]] = set()
 
     for source_state, triggers in transitions_obj.items():
         if (
@@ -90,7 +96,9 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
                 f"Transitions for state {source_state!r} must be a mapping",
             )
 
-        discovered_states[source_state] = None
+        is_wildcard = source_state == WILDCARD_STATE
+        if not is_wildcard:
+            discovered_states[source_state] = None
 
         for trigger_name, target in triggers.items():
             if not isinstance(trigger_name, str) or not trigger_name.strip():
@@ -103,6 +111,11 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
                 )
 
             if trigger_name == "timeout":
+                if is_wildcard:
+                    raise FsmValidationError(
+                        "invalid_timeout",
+                        "Timeout is not supported on wildcard '*' transitions",
+                    )
                 if not isinstance(target, dict):
                     raise FsmValidationError(
                         "invalid_timeout",
@@ -120,12 +133,13 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
                     or after <= 0
                     or not isinstance(dest, str)
                     or not dest.strip()
+                    or dest == WILDCARD_STATE
                 ):
                     raise FsmValidationError(
                         "invalid_timeout",
                         (
                             f"Timeout in state {source_state!r} requires positive "
-                            "numeric 'after' and non-empty string 'to'"
+                            "numeric 'after' and non-empty non-wildcard string 'to'"
                         ),
                     )
                 timeouts[source_state] = TimeoutSpec(after=float(after), dest=dest)
@@ -134,18 +148,38 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
 
             if target is None or (isinstance(target, str) and not target.strip()):
                 user_triggers.add(trigger_name)
+                if not is_wildcard:
+                    explicit_overrides.add((source_state, trigger_name))
                 continue
 
-            if not isinstance(target, str):
+            if not isinstance(target, str) or target == WILDCARD_STATE:
                 raise FsmValidationError(
                     "invalid_transitions",
                     (
                         f"Destination for trigger {trigger_name!r} in state "
-                        f"{source_state!r} must be a state name, empty string, "
-                        "or null"
+                        f"{source_state!r} must be a non-wildcard state name, "
+                        "empty string, or null"
                     ),
                 )
 
+            user_triggers.add(trigger_name)
+            discovered_states[target] = None
+            if is_wildcard:
+                wildcard_transitions[trigger_name] = target
+            else:
+                transitions.append(
+                    {
+                        "trigger": trigger_name,
+                        "source": source_state,
+                        "dest": target,
+                    }
+                )
+                explicit_overrides.add((source_state, trigger_name))
+
+    for source_state in discovered_states:
+        for trigger_name, target in wildcard_transitions.items():
+            if (source_state, trigger_name) in explicit_overrides:
+                continue
             transitions.append(
                 {
                     "trigger": trigger_name,
@@ -153,8 +187,6 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
                     "dest": target,
                 }
             )
-            user_triggers.add(trigger_name)
-            discovered_states[target] = None
 
     if not transitions and not timeouts:
         raise FsmValidationError(
@@ -170,33 +202,46 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
     )
 
 
-class StateMachine(Machine):
-    """Finite State Machine wrapper backed by pytransitions."""
-
-    state: str
+class StateMachine:
+    """Pure-Python Finite State Machine runtime."""
 
     def __init__(self, fsm_config: FsmConfig) -> None:
-        """Initialize the state machine without auto-transitions or threads."""
-        super().__init__(
-            states=[State(name) for name in fsm_config.states],
-            transitions=fsm_config.transitions,
-            initial=fsm_config.initial,
-            auto_transitions=False,
-            ignore_invalid_triggers=True,
-        )
+        """Initialize the state machine from a validated configuration."""
         self._fsm_config = fsm_config
+        self.state: str = fsm_config.initial
+        self.states: dict[str, str] = {s: s for s in fsm_config.states}
+        self._transition_map: dict[str, dict[str, str]] = {}
+        for transition in fsm_config.transitions:
+            source = transition["source"]
+            trigger_name = transition["trigger"]
+            dest = transition["dest"]
+            self._transition_map.setdefault(source, {})[trigger_name] = dest
+
+    def set_state(self, state: str) -> None:
+        """Force the state machine into a valid state."""
+        if state not in self.states:
+            raise ValueError(f"Unknown state: {state!r}")
+        self.state = state
 
     def has_trigger(self, trigger: str) -> bool:
         """Return whether the trigger is defined in the FSM configuration."""
         return trigger in self._fsm_config.user_triggers
 
+    def may_trigger(self, trigger: str) -> bool:
+        """Return whether the trigger is valid from the current state."""
+        return trigger in self._transition_map.get(self.state, {})
+
+    def trigger(self, trigger: str) -> bool:
+        """Execute a trigger if valid from the current state."""
+        dest = self._transition_map.get(self.state, {}).get(trigger)
+        if dest is None:
+            return False
+        self.state = dest
+        return True
+
     def available_triggers(self) -> list[str]:
         """Return sorted triggers valid from the current state."""
-        return sorted(
-            t
-            for t in self.get_triggers(self.state)
-            if t in self._fsm_config.user_triggers
-        )
+        return sorted(self._transition_map.get(self.state, ()))
 
     def get_timeout(self, state: str | None = None) -> TimeoutSpec | None:
         """Return the timeout specification for the given or current state."""

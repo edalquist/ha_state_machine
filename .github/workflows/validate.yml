@@ -20,8 +20,12 @@ jobs:
         run: |
           uv python install 3.14
           uv venv --python 3.14 .venv
-          python3 -c "import json, pathlib; reqs = json.loads(pathlib.Path('custom_components/state_machine/manifest.json').read_text(encoding='utf-8')).get('requirements', []); pathlib.Path('/tmp/ha-reqs.txt').write_text('\n'.join(reqs) + '\n', encoding='utf-8')"
-          uv pip install --python .venv/bin/python pytest-homeassistant ruff mypy -r /tmp/ha-reqs.txt
+          python3 -c "import json, pathlib; reqs = json.loads(pathlib.Path('custom_components/state_machine/manifest.json').read_text(encoding='utf-8')).get('requirements', []); pathlib.Path('/tmp/ha-reqs.txt').write_text('\n'.join(reqs) + ('\n' if reqs else ''), encoding='utf-8')"
+          if [ -s /tmp/ha-reqs.txt ]; then
+            uv pip install --python .venv/bin/python pytest-homeassistant ruff mypy -r /tmp/ha-reqs.txt
+          else
+            uv pip install --python .venv/bin/python pytest-homeassistant ruff mypy
+          fi
       - name: Lint and format check
         run: |
           .venv/bin/ruff check custom_components tests

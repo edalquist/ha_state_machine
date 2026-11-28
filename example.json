@@ -7,14 +7,14 @@
       "above": "STARTING"
     },
     "STARTING": {
-      "timeout": { "after": 6, "to": "RUNNING" },
+      "timeout": { "after": 1, "to": "RUNNING" },
       "below": "IDLE"
     },
     "RUNNING": {
       "below": "STOPPING"
     },
     "STOPPING": {
-      "timeout": { "after": 15, "to": "DONE" },
+      "timeout": { "after": 120, "to": "DONE" },
       "above": "RUNNING",
       "middle": "RUNNING"
     },
