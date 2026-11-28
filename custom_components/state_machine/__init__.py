@@ -10,7 +10,7 @@ try:
 except ImportError:  # pragma: no cover
     import voluptuous as vol  # type: ignore[no-redef]
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
@@ -29,6 +29,7 @@ from .const import (
     StateMachineEntityFeature,
 )
 from .fsm import FsmConfig, FsmValidationError, parse_fsm_schema
+from .panel import async_register_panel, async_unregister_panel
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -136,6 +137,7 @@ async def async_setup_entry(
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(config_entry_update_listener))
+    await async_register_panel(hass)
 
     return True
 
@@ -153,4 +155,9 @@ async def async_unload_entry(
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     _LOGGER.debug("Unloaded state_machine entry %s: %s", entry.entry_id, unload_ok)
+    if unload_ok and not any(
+        other.entry_id != entry.entry_id and other.state is ConfigEntryState.LOADED
+        for other in hass.config_entries.async_entries(DOMAIN)
+    ):
+        async_unregister_panel(hass)
     return unload_ok

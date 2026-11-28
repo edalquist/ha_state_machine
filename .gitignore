@@ -221,4 +221,7 @@ pyrightconfig.json
 .history
 .ionide
 
+# Frontend build dependencies (compiled bundle is committed)
+frontend/node_modules/
+
 # End of https://www.toptal.com/developers/gitignore/api/visualstudiocode,osx,python
