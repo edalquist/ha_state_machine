@@ -13,6 +13,9 @@ import {
 
 interface HomeAssistantLike {
   callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
+  themes?: {
+    darkMode?: boolean;
+  };
 }
 
 interface StateMachineEntry {
@@ -352,9 +355,19 @@ export class StateMachinePanel extends LitElement {
     if (changed.has("hass") && this.hass && !this._loadedOnce) {
       void this._loadEntries();
     }
+    if (changed.has("hass") && this._editor) {
+      this._editor.setDarkMode(this._isDarkMode());
+    }
     if (this._entries.length > 0 && !this._editor) {
       this._mountEditor();
     }
+  }
+
+  private _isDarkMode(): boolean {
+    if (typeof this.hass?.themes?.darkMode === "boolean") {
+      return this.hass.themes.darkMode;
+    }
+    return Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches);
   }
 
   disconnectedCallback(): void {
@@ -415,6 +428,7 @@ export class StateMachinePanel extends LitElement {
       root: this.shadowRoot,
       initialDoc,
       format: this._format,
+      dark: this._isDarkMode(),
       onUpdate: (snapshot: EditorStateSnapshot) => {
         this._issues = snapshot.issues;
         this._syntaxError = snapshot.syntaxError;

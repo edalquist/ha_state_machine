@@ -7,7 +7,7 @@ import {
 } from "@codemirror/commands";
 import {
   bracketMatching,
-  defaultHighlightStyle,
+  HighlightStyle,
   indentOnInput,
   syntaxHighlighting,
 } from "@codemirror/language";
@@ -21,6 +21,7 @@ import {
   keymap,
   lineNumbers,
 } from "@codemirror/view";
+import { tags } from "@lezer/highlight";
 import { jsonSchema } from "codemirror-json-schema";
 import { yamlSchema } from "codemirror-json-schema/yaml";
 
@@ -59,39 +60,161 @@ function buildEditorSchema(): EditorJsonSchema {
 
 const EDITOR_SCHEMA: EditorJsonSchema = buildEditorSchema();
 
-const haTheme = EditorView.theme({
-  "&": {
-    height: "100%",
-    minHeight: "360px",
-    fontSize: "13px",
-    backgroundColor: "var(--card-background-color, #ffffff)",
+const darkHighlightStyle = HighlightStyle.define([
+  {
+    tag: [
+      tags.propertyName,
+      tags.definition(tags.propertyName),
+      tags.attributeName,
+      tags.labelName,
+    ],
+    color: "var(--codemirror-property, #9cdcfe)",
+    fontWeight: "600",
+  },
+  {
+    tag: [tags.string],
+    color: "var(--codemirror-string, #f0c674)",
+  },
+  {
+    tag: [tags.number],
+    color: "var(--codemirror-number, #ffab70)",
+  },
+  {
+    tag: [tags.bool, tags.null, tags.atom, tags.keyword],
+    color: "var(--codemirror-atom, #c5a5ff)",
+    fontWeight: "600",
+  },
+  {
+    tag: [tags.comment],
+    color: "var(--codemirror-comment, var(--secondary-text-color, #9e9e9e))",
+    fontStyle: "italic",
+  },
+  {
+    tag: [
+      tags.punctuation,
+      tags.separator,
+      tags.bracket,
+      tags.brace,
+      tags.squareBracket,
+    ],
+    color: "var(--primary-text-color, #e1e1e1)",
+  },
+]);
+
+const lightHighlightStyle = HighlightStyle.define([
+  {
+    tag: [
+      tags.propertyName,
+      tags.definition(tags.propertyName),
+      tags.attributeName,
+      tags.labelName,
+    ],
+    color: "var(--codemirror-property, #005a9e)",
+    fontWeight: "600",
+  },
+  {
+    tag: [tags.string],
+    color: "var(--codemirror-string, #7a3e00)",
+  },
+  {
+    tag: [tags.number],
+    color: "var(--codemirror-number, #8f2d56)",
+  },
+  {
+    tag: [tags.bool, tags.null, tags.atom, tags.keyword],
+    color: "var(--codemirror-atom, #5e2b97)",
+    fontWeight: "600",
+  },
+  {
+    tag: [tags.comment],
+    color: "var(--codemirror-comment, var(--secondary-text-color, #616161))",
+    fontStyle: "italic",
+  },
+  {
+    tag: [
+      tags.punctuation,
+      tags.separator,
+      tags.bracket,
+      tags.brace,
+      tags.squareBracket,
+    ],
     color: "var(--primary-text-color, #212121)",
   },
-  ".cm-scroller": {
-    fontFamily:
-      "var(--code-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace)",
-    lineHeight: "1.55",
-  },
-  ".cm-gutters": {
-    backgroundColor: "var(--secondary-background-color, #f5f5f5)",
-    color: "var(--secondary-text-color, #727272)",
-    borderRight: "1px solid var(--divider-color, #e0e0e0)",
-  },
-  ".cm-activeLine": {
-    backgroundColor: "rgba(127, 127, 127, 0.08)",
-  },
-  ".cm-activeLineGutter": {
-    backgroundColor: "rgba(127, 127, 127, 0.14)",
-  },
-  "&.cm-focused .cm-cursor": {
-    borderLeftColor: "var(--primary-color, #03a9f4)",
-  },
-  ".cm-tooltip": {
-    backgroundColor: "var(--card-background-color, #ffffff)",
-    color: "var(--primary-text-color, #212121)",
-    border: "1px solid var(--divider-color, #e0e0e0)",
-  },
-});
+]);
+
+function buildThemeExtension(dark: boolean) {
+  const theme = EditorView.theme(
+    {
+      "&": {
+        height: "100%",
+        minHeight: "360px",
+        fontSize: "13px",
+        backgroundColor:
+          "var(--code-editor-background-color, var(--card-background-color, " +
+          (dark ? "#1c1c1c" : "#ffffff") +
+          "))",
+        color:
+          "var(--primary-text-color, " + (dark ? "#e1e1e1" : "#212121") + ")",
+      },
+      ".cm-content": {
+        caretColor: "var(--primary-color, #03a9f4)",
+      },
+      ".cm-scroller": {
+        fontFamily:
+          "var(--code-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace)",
+        lineHeight: "1.55",
+      },
+      ".cm-gutters": {
+        backgroundColor:
+          "var(--secondary-background-color, " +
+          (dark ? "#242424" : "#f5f5f5") +
+          ")",
+        color:
+          "var(--secondary-text-color, " + (dark ? "#a8a8a8" : "#616161") + ")",
+        borderRight: "1px solid var(--divider-color, #444444)",
+      },
+      ".cm-activeLine": {
+        backgroundColor: dark
+          ? "rgba(255, 255, 255, 0.06)"
+          : "rgba(0, 0, 0, 0.04)",
+      },
+      ".cm-activeLineGutter": {
+        backgroundColor: dark
+          ? "rgba(255, 255, 255, 0.1)"
+          : "rgba(0, 0, 0, 0.08)",
+      },
+      "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
+        backgroundColor: dark
+          ? "rgba(66, 165, 245, 0.35)"
+          : "rgba(3, 169, 244, 0.25)",
+      },
+      "&.cm-focused .cm-cursor": {
+        borderLeftColor: "var(--primary-color, #03a9f4)",
+        borderLeftWidth: "2px",
+      },
+      ".cm-tooltip": {
+        backgroundColor:
+          "var(--card-background-color, " + (dark ? "#282828" : "#ffffff") + ")",
+        color:
+          "var(--primary-text-color, " + (dark ? "#e1e1e1" : "#212121") + ")",
+        border: "1px solid var(--divider-color, #555555)",
+      },
+      ".cm-tooltip-autocomplete ul li[aria-selected]": {
+        backgroundColor: "var(--primary-color, #03a9f4)",
+        color: "var(--text-primary-color, #ffffff)",
+      },
+      ".cm-diagnostic-error": {
+        borderLeft: "3px solid var(--error-color, #ff5252)",
+      },
+    },
+    { dark }
+  );
+
+  return [
+    theme,
+    syntaxHighlighting(dark ? darkHighlightStyle : lightHighlightStyle),
+  ];
+}
 
 export interface EditorStateSnapshot {
   text: string;
@@ -105,18 +228,22 @@ export interface FsmEditorOptions {
   root: ShadowRoot | Document;
   initialDoc: string;
   format: EditorFormat;
+  dark?: boolean;
   onUpdate: (snapshot: EditorStateSnapshot) => void;
 }
 
 export class FsmCodeEditor {
   private readonly view: EditorView;
   private readonly modeCompartment = new Compartment();
+  private readonly themeCompartment = new Compartment();
   private readonly onUpdate: (snapshot: EditorStateSnapshot) => void;
   private format: EditorFormat;
+  private dark: boolean;
   private suppressUpdate = false;
 
   constructor(options: FsmEditorOptions) {
     this.format = options.format;
+    this.dark = Boolean(options.dark);
     this.onUpdate = options.onUpdate;
 
     const semanticLinter = linter((view): Diagnostic[] => {
@@ -165,7 +292,6 @@ export class FsmCodeEditor {
         history(),
         drawSelection(),
         indentOnInput(),
-        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         bracketMatching(),
         autocompletion(),
         highlightActiveLine(),
@@ -176,7 +302,7 @@ export class FsmCodeEditor {
           ...completionKeymap,
           indentWithTab,
         ]),
-        haTheme,
+        this.themeCompartment.of(buildThemeExtension(this.dark)),
         this.modeCompartment.of(this.buildModeExtension(this.format)),
         semanticLinter,
         EditorView.updateListener.of((update) => {
@@ -261,6 +387,14 @@ export class FsmCodeEditor {
       this.suppressUpdate = false;
     }
     this.emitSnapshot(this.view.state.doc.toString());
+  }
+
+  setDarkMode(dark: boolean): void {
+    if (dark === this.dark) return;
+    this.dark = dark;
+    this.view.dispatch({
+      effects: this.themeCompartment.reconfigure(buildThemeExtension(dark)),
+    });
   }
 
   destroy(): void {
