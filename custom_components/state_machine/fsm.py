@@ -132,12 +132,17 @@ def parse_fsm_schema(schema: Any) -> FsmConfig:
                 discovered_states[dest] = None
                 continue
 
-            if not isinstance(target, str) or not target.strip():
+            if target is None or (isinstance(target, str) and not target.strip()):
+                user_triggers.add(trigger_name)
+                continue
+
+            if not isinstance(target, str):
                 raise FsmValidationError(
                     "invalid_transitions",
                     (
                         f"Destination for trigger {trigger_name!r} in state "
-                        f"{source_state!r} must be a non-empty string"
+                        f"{source_state!r} must be a state name, empty string, "
+                        "or null"
                     ),
                 )
 

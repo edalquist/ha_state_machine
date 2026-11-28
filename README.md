@@ -22,6 +22,13 @@ Configured via a schema close to Node-RED's [Finite State Machine](https://flows
 
 A special `timeout` rule is supported on any state for time-based automatic transitions (`after` in seconds, `to` destination state). Terminal states with no outgoing transitions can be specified as `{}` or implicitly referenced as a destination state.
 
+### Trigger Behavior
+
+- **Normal transition (`trigger: TARGET`)**: Transitions to `TARGET` and starts `TARGET`'s `timeout` if one is configured.
+- **Self-transition (`trigger: CURRENT_STATE`)**: Remains in the current state and **resets** any active `timeout` timer.
+- **Explicitly ignored trigger (`trigger: ""` or `trigger: null` / blank in YAML)**: Registers the trigger name as valid on the FSM while treating it as a no-op in that state. Firing it is silently ignored and does **not** reset active timeouts.
+- **Omitted vs. undefined triggers**: Triggers omitted from the current state (but defined elsewhere in the FSM) are also silently ignored without resetting timeouts, whereas triggers not defined anywhere in the FSM raise a validation error.
+
 ### Example Config
 
 Tracks the state of a dryer starting up, running, and stopping. The automation sends `above`, `below`, and `middle` triggers based on the dryer's power consumption. Automatic transitions happen from `STARTING` to `RUNNING` after 1 second, from `STOPPING` to `DONE` after 2 minutes, and from `DONE` to `IDLE` after 15 seconds.

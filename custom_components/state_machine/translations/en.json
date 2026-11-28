@@ -4,7 +4,7 @@
       "invalid_name": "Name cannot be empty",
       "invalid_schema": "Schema must be a valid YAML or JSON mapping",
       "invalid_timeout": "Timeout must specify a positive numeric 'after' duration and a non-empty string 'to' state",
-      "invalid_transitions": "Each state in 'transitions' must map trigger names to destination state names",
+      "invalid_transitions": "Each state in 'transitions' must map trigger names to destination state names (or empty/null to ignore)",
       "no_state_or_status": "Schema does not have a valid initial 'state.status' specified",
       "no_transitions": "No transitions specified",
       "schema_parse_error": "Failed to parse Schema"
@@ -35,7 +35,7 @@
     "error": {
       "invalid_schema": "Schema must be a valid YAML or JSON mapping",
       "invalid_timeout": "Timeout must specify a positive numeric 'after' duration and a non-empty string 'to' state",
-      "invalid_transitions": "Each state in 'transitions' must map trigger names to destination state names",
+      "invalid_transitions": "Each state in 'transitions' must map trigger names to destination state names (or empty/null to ignore)",
       "no_state_or_status": "Schema does not have a valid initial 'state.status' specified",
       "no_transitions": "No transitions specified",
       "schema_parse_error": "Failed to parse Schema"

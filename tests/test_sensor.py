@@ -383,3 +383,59 @@ async def test_restore_removed_state_falls_back_to_initial(
     state = hass.states.get("sensor.dryer")
     assert state is not None
     assert state.state == "IDLE"
+
+
+async def test_explicit_ignore_trigger_does_not_reset_timeout(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Test empty/null triggers are ignored without resetting active timeouts."""
+    schema = {
+        "state": {"status": "TEST"},
+        "transitions": {
+            "TEST": {
+                "timeout": {"after": 10, "to": "IDLE"},
+                "on": "",
+                "unused": None,
+                "off": "TEST",
+            },
+            "IDLE": {},
+        },
+    }
+    await _setup_fsm(hass, schema, title="Explicit Ignore", entry_id="ignore-1")
+
+    initial_state = hass.states.get("sensor.explicit_ignore")
+    assert initial_state is not None
+    assert initial_state.state == "TEST"
+    assert initial_state.attributes[ATTR_OPTIONS] == ["TEST", "IDLE"]
+    assert initial_state.attributes[ATTR_AVAILABLE_TRIGGERS] == ["off"]
+    first_deadline = initial_state.attributes[ATTR_TIMEOUT_AT]
+    assert first_deadline is not None
+
+    # Advance 6s and fire both explicit-ignore triggers
+    freezer.tick(timedelta(seconds=6))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    for ignored in ("on", "unused"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_TRIGGER,
+            {ATTR_ENTITY_ID: "sensor.explicit_ignore", ATTR_TRIGGER: ignored},
+            blocking=True,
+        )
+
+    after_ignored = hass.states.get("sensor.explicit_ignore")
+    assert after_ignored is not None
+    assert after_ignored.state == "TEST"
+    assert after_ignored.attributes[ATTR_PREVIOUS_STATE] is None
+    assert after_ignored.attributes[ATTR_TIMEOUT_AT] == first_deadline
+
+    # Advance 5s more (11s total): original 10s timeout still fires on schedule
+    freezer.tick(timedelta(seconds=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    idle_state = hass.states.get("sensor.explicit_ignore")
+    assert idle_state is not None
+    assert idle_state.state == "IDLE"
+    assert idle_state.attributes[ATTR_PREVIOUS_STATE] == "TEST"

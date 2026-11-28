@@ -109,10 +109,18 @@ def test_parse_initial_not_in_transitions_keys() -> None:
         ),
         (
             {"state": {"status": "A"}, "transitions": {"A": {"go": ""}}},
-            "invalid_transitions",
+            "no_transitions",
+        ),
+        (
+            {"state": {"status": "A"}, "transitions": {"A": {"go": None}}},
+            "no_transitions",
         ),
         (
             {"state": {"status": "A"}, "transitions": {"A": {"go": 123}}},
+            "invalid_transitions",
+        ),
+        (
+            {"state": {"status": "A"}, "transitions": {"A": {"go": True}}},
             "invalid_transitions",
         ),
         (
@@ -187,3 +195,53 @@ def test_auto_transitions_and_timeout_trigger_disabled() -> None:
     assert machine.trigger("to_DONE") is False
     assert machine.trigger("timeout") is False
     assert machine.state == "IDLE"
+
+
+def test_parse_explicit_ignore_triggers() -> None:
+    """Test empty strings and None act as explicit no-op/ignored triggers."""
+    cfg = parse_fsm_schema(
+        {
+            "state": {"status": "IDLE"},
+            "transitions": {
+                "IDLE": {
+                    "on": "STARTING",
+                    "low": "",
+                    "middle": "   ",
+                    "unused": None,
+                },
+                "STARTING": {
+                    "low": "IDLE",
+                    "on": None,
+                },
+            },
+        }
+    )
+
+    assert cfg.states == ["IDLE", "STARTING"]
+    assert cfg.user_triggers == frozenset({"on", "low", "middle", "unused"})
+    assert cfg.transitions == [
+        {"trigger": "on", "source": "IDLE", "dest": "STARTING"},
+        {"trigger": "low", "source": "STARTING", "dest": "IDLE"},
+    ]
+
+    machine = StateMachine(cfg)
+    assert machine.has_trigger("on") is True
+    assert machine.has_trigger("low") is True
+    assert machine.has_trigger("middle") is True
+    assert machine.has_trigger("unused") is True
+
+    assert machine.may_trigger("on") is True
+    assert machine.may_trigger("low") is False
+    assert machine.may_trigger("middle") is False
+    assert machine.may_trigger("unused") is False
+    assert machine.available_triggers() == ["on"]
+
+    assert machine.trigger("low") is False
+    assert machine.trigger("unused") is False
+    assert machine.state == "IDLE"
+
+    assert machine.trigger("on") is True
+    assert machine.state == "STARTING"
+    assert machine.may_trigger("on") is False
+    assert machine.may_trigger("low") is True
+    assert machine.available_triggers() == ["low"]
