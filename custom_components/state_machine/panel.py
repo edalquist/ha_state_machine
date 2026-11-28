@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 from pathlib import Path
@@ -27,6 +28,7 @@ FRONTEND_DIR = Path(__file__).parent / "frontend"
 PANEL_FILENAME = "state-machine-panel.js"
 DATA_STATIC_REGISTERED = f"{DOMAIN}_static_registered"
 DATA_WS_REGISTERED = f"{DOMAIN}_ws_registered"
+DATA_PANEL_LOCK = f"{DOMAIN}_panel_lock"
 
 
 def _compute_bundle_hash(path: Path) -> str:
@@ -112,31 +114,33 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         websocket_api.async_register_command(hass, ws_save_schema)
         hass.data[DATA_WS_REGISTERED] = True
 
-    if (
-        getattr(hass, "http", None) is not None
-        and not hass.data.get(DATA_STATIC_REGISTERED)
-        and FRONTEND_DIR.is_dir()
-    ):
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(URL_BASE, str(FRONTEND_DIR), cache_headers=True)]
-        )
-        hass.data[DATA_STATIC_REGISTERED] = True
+    panel_lock: asyncio.Lock = hass.data.setdefault(DATA_PANEL_LOCK, asyncio.Lock())
+    async with panel_lock:
+        if (
+            getattr(hass, "http", None) is not None
+            and not hass.data.get(DATA_STATIC_REGISTERED)
+            and FRONTEND_DIR.is_dir()
+        ):
+            await hass.http.async_register_static_paths(
+                [StaticPathConfig(URL_BASE, str(FRONTEND_DIR), cache_headers=True)]
+            )
+            hass.data[DATA_STATIC_REGISTERED] = True
 
-    if DOMAIN not in hass.data.get(frontend.DATA_PANELS, {}):
-        version_hash = await hass.async_add_executor_job(
-            _compute_bundle_hash, FRONTEND_DIR / PANEL_FILENAME
-        )
-        await panel_custom.async_register_panel(
-            hass=hass,
-            frontend_url_path=DOMAIN,
-            webcomponent_name="state-machine-panel",
-            sidebar_title="State Machines",
-            sidebar_icon="mdi:state-machine",
-            module_url=f"{URL_BASE}/{PANEL_FILENAME}?v={version_hash}",
-            config_panel_domain=DOMAIN,
-            embed_iframe=False,
-            require_admin=True,
-        )
+        if not frontend.async_panel_exists(hass, DOMAIN):
+            version_hash = await hass.async_add_executor_job(
+                _compute_bundle_hash, FRONTEND_DIR / PANEL_FILENAME
+            )
+            await panel_custom.async_register_panel(
+                hass=hass,
+                frontend_url_path=DOMAIN,
+                webcomponent_name="state-machine-panel",
+                sidebar_title="State Machines",
+                sidebar_icon="mdi:state-machine",
+                module_url=f"{URL_BASE}/{PANEL_FILENAME}?v={version_hash}",
+                config_panel_domain=DOMAIN,
+                embed_iframe=False,
+                require_admin=True,
+            )
 
 
 @callback

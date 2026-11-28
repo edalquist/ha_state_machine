@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,39 @@ async def test_panel_registration_and_lifecycle(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_unload(entry2.entry_id)
     await hass.async_block_till_done()
     assert DOMAIN not in hass.data.get(frontend.DATA_PANELS, {})
+
+
+async def test_concurrent_setup_registers_panel_once(hass: HomeAssistant) -> None:
+    """Test concurrent config entry setups serialize panel registration cleanly."""
+    entry1 = MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        minor_version=1,
+        entry_id="concurrent-1",
+        title="Test 1",
+        data={},
+        options={CONF_SCHEMA: DRYER_SCHEMA},
+    )
+    entry2 = MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        minor_version=1,
+        entry_id="concurrent-2",
+        title="Test 2",
+        data={},
+        options={CONF_SCHEMA: TERMINAL_SCHEMA},
+    )
+    entry1.add_to_hass(hass)
+    entry2.add_to_hass(hass)
+
+    results = await asyncio.gather(
+        hass.config_entries.async_setup(entry1.entry_id),
+        hass.config_entries.async_setup(entry2.entry_id),
+    )
+    await hass.async_block_till_done()
+
+    assert results == [True, True]
+    assert frontend.async_panel_exists(hass, DOMAIN)
 
 
 async def test_ws_list_entries_and_save_schema(
