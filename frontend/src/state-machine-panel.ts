@@ -38,26 +38,44 @@ export class StateMachinePanel extends LitElement {
     _syntaxError: { state: true },
     _parsedConfig: { state: true },
     _loading: { state: true },
+    _reloading: { state: true },
     _saving: { state: true },
     _dirty: { state: true },
     _status: { state: true },
   };
 
-  hass?: HomeAssistantLike;
-  narrow = false;
+  declare hass: HomeAssistantLike | undefined;
+  declare narrow: boolean;
+  declare private _entries: StateMachineEntry[];
+  declare private _selectedEntryId: string;
+  declare private _format: EditorFormat;
+  declare private _issues: FsmIssue[];
+  declare private _syntaxError: string | null;
+  declare private _parsedConfig: ParsedFsm | null;
+  declare private _loading: boolean;
+  declare private _reloading: boolean;
+  declare private _saving: boolean;
+  declare private _dirty: boolean;
+  declare private _status: StatusBanner | null;
 
-  private _entries: StateMachineEntry[] = [];
-  private _selectedEntryId = "";
-  private _format: EditorFormat = "yaml";
-  private _issues: FsmIssue[] = [];
-  private _syntaxError: string | null = null;
-  private _parsedConfig: ParsedFsm | null = null;
-  private _loading = true;
-  private _saving = false;
-  private _dirty = false;
-  private _status: StatusBanner | null = null;
   private _loadedOnce = false;
   private _editor?: FsmCodeEditor;
+
+  constructor() {
+    super();
+    this.narrow = false;
+    this._entries = [];
+    this._selectedEntryId = "";
+    this._format = "yaml";
+    this._issues = [];
+    this._syntaxError = null;
+    this._parsedConfig = null;
+    this._loading = true;
+    this._reloading = false;
+    this._saving = false;
+    this._dirty = false;
+    this._status = null;
+  }
 
   static styles = css`
     :host {
@@ -347,8 +365,13 @@ export class StateMachinePanel extends LitElement {
 
   private async _loadEntries(): Promise<void> {
     if (!this.hass) return;
+    const isInitialLoad = !this._loadedOnce;
     this._loadedOnce = true;
-    this._loading = true;
+    if (isInitialLoad) {
+      this._loading = true;
+    } else {
+      this._reloading = true;
+    }
     try {
       const res = await this.hass.callWS<{ entries: StateMachineEntry[] }>({
         type: "state_machine/list_entries",
@@ -362,16 +385,18 @@ export class StateMachinePanel extends LitElement {
       }
       this._dirty = false;
       this._status = null;
+      this._loading = false;
       await this.updateComplete;
       this._mountEditor();
       this._syncEditorToSelected();
     } catch (err) {
+      this._loading = false;
       this._status = {
         kind: "error",
         text: err instanceof Error ? err.message : "Failed to load entries",
       };
     } finally {
-      this._loading = false;
+      this._reloading = false;
     }
   }
 
@@ -549,7 +574,7 @@ export class StateMachinePanel extends LitElement {
             <div class="toolbar-right">
               <button
                 class="btn"
-                ?disabled=${this._loading || this._saving}
+                ?disabled=${this._loading || this._reloading || this._saving}
                 @click=${() => void this._loadEntries()}
               >
                 Reload

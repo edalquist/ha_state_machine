@@ -6,6 +6,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "resolveJsonModule": true,
     "strict": true,
+    "useDefineForClassFields": false,
     "noEmit": true,
     "skipLibCheck": true,
     "esModuleInterop": true

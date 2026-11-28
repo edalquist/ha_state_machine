@@ -5,6 +5,7 @@ import {
   serializeDocument,
   validateFsmSchema,
 } from "./fsm-parser";
+import { renderMarkdown } from "./markdown-shim";
 
 const DRYER_SCHEMA = {
   state: { status: "IDLE" },
@@ -92,5 +93,12 @@ describe("fsm-parser", () => {
 
     const placeholder = renderStateDiagramSvg(null);
     expect(placeholder).toContain("Fix schema errors");
+  });
+
+  it("renders safe inline markdown in the tooltip shim", () => {
+    expect(renderMarkdown("Use `status` and **IDLE**<script>", true)).toBe(
+      "Use <code>status</code> and <strong>IDLE</strong>&lt;script&gt;"
+    );
+    expect(renderMarkdown("a\nb", false)).toBe("a<br />b");
   });
 });

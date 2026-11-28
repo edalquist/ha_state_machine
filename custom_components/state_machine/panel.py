@@ -130,6 +130,8 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             hass=hass,
             frontend_url_path=DOMAIN,
             webcomponent_name="state-machine-panel",
+            sidebar_title="State Machines",
+            sidebar_icon="mdi:state-machine",
             module_url=f"{URL_BASE}/{PANEL_FILENAME}?v={version_hash}",
             config_panel_domain=DOMAIN,
             embed_iframe=False,

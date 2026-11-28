@@ -52,6 +52,8 @@ async def test_panel_registration_and_lifecycle(hass: HomeAssistant) -> None:
     assert DOMAIN in panels
     panel = panels[DOMAIN]
     assert panel.config_panel_domain == DOMAIN
+    assert panel.sidebar_title == "State Machines"
+    assert panel.sidebar_icon == "mdi:state-machine"
     assert panel.require_admin is True
     assert panel.config is not None
     assert panel.config["_panel_custom"]["name"] == "state-machine-panel"
