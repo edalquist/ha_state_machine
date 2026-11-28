@@ -1,0 +1,45 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "schedule": [
+    "before 6am on Monday"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "semanticCommits": "enabled",
+  "packageRules": [
+    {
+      "description": "Tag runtime Home Assistant manifest dependency updates as fix(deps) so Release Please cuts a patch release",
+      "matchManagers": [
+        "homeassistant-manifest"
+      ],
+      "semanticCommitType": "fix",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Group non-major Python dependency updates into a single weekly PR and automerge when CI passes",
+      "matchManagers": [
+        "homeassistant-manifest"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "python non-major dependencies",
+      "automerge": true
+    },
+    {
+      "description": "Group GitHub Actions updates as chore(ci) so they do not trigger releases",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "ci",
+      "groupName": "github actions",
+      "automerge": true
+    }
+  ]
+}
