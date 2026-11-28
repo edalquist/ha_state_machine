@@ -30597,7 +30597,18 @@ const jl = class jl extends Zr {
     super.connectedCallback(), this.hass && !this._loadedOnce && this._loadEntries();
   }
   updated(e) {
-    e.has("hass") && this.hass && !this._loadedOnce && this._loadEntries(), e.has("hass") && this._editor && this._editor.setDarkMode(this._isDarkMode()), this._entries.length > 0 && !this._editor && this._mountEditor();
+    if (e.has("hass") && this.hass && !this._loadedOnce && this._loadEntries(), e.has("hass") && this._editor && this._editor.setDarkMode(this._isDarkMode()), e.has("route") && this._entries.length > 0) {
+      const t = this._entryIdFromLocation();
+      t && t !== this._selectedEntryId && this._entries.some((i) => i.entry_id === t) && (this._selectedEntryId = t, this._status = null, this._syncEditorToSelected());
+    }
+    this._entries.length > 0 && !this._editor && this._mountEditor();
+  }
+  _entryIdFromLocation() {
+    return new URLSearchParams(window.location.search).get("entry_id");
+  }
+  _updateLocationEntryId(e) {
+    const t = new URL(window.location.href);
+    t.searchParams.set("entry_id", e), window.history.replaceState(null, "", t.toString());
   }
   _isDarkMode() {
     var e, t, i;
@@ -30615,7 +30626,9 @@ const jl = class jl extends Zr {
       const t = await this.hass.callWS({
         type: "state_machine/list_entries"
       });
-      this._entries = t.entries ?? [], this._entries.length > 0 && !this._entries.some((i) => i.entry_id === this._selectedEntryId) && (this._selectedEntryId = this._entries[0].entry_id), this._dirty = !1, this._status = null, this._loading = !1, await this.updateComplete, this._mountEditor(), this._syncEditorToSelected();
+      this._entries = t.entries ?? [];
+      const i = this._entryIdFromLocation();
+      i && this._entries.some((r) => r.entry_id === i) ? this._selectedEntryId = i : this._entries.length > 0 && !this._entries.some((r) => r.entry_id === this._selectedEntryId) && (this._selectedEntryId = this._entries[0].entry_id), this._dirty = !1, this._status = null, this._loading = !1, await this.updateComplete, this._mountEditor(), this._syncEditorToSelected();
     } catch (t) {
       this._loading = !1, this._status = {
         kind: "error",
@@ -30651,7 +30664,7 @@ const jl = class jl extends Zr {
   }
   _onEntrySelected(e) {
     const t = e.target;
-    this._selectedEntryId = t.value, this._status = null, this._syncEditorToSelected();
+    this._selectedEntryId = t.value, this._status = null, this._updateLocationEntryId(t.value), this._syncEditorToSelected();
   }
   _onFormatChange(e) {
     if (!(e === this._format || !this._editor))
@@ -30832,6 +30845,7 @@ const jl = class jl extends Zr {
 jl.properties = {
   hass: { attribute: !1 },
   narrow: { type: Boolean },
+  route: { attribute: !1 },
   _entries: { state: !0 },
   _selectedEntryId: { state: !0 },
   _format: { state: !0 },

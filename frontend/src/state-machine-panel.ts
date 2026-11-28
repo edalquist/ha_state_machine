@@ -34,6 +34,7 @@ export class StateMachinePanel extends LitElement {
   static properties = {
     hass: { attribute: false },
     narrow: { type: Boolean },
+    route: { attribute: false },
     _entries: { state: true },
     _selectedEntryId: { state: true },
     _format: { state: true },
@@ -49,6 +50,7 @@ export class StateMachinePanel extends LitElement {
 
   declare hass: HomeAssistantLike | undefined;
   declare narrow: boolean;
+  declare route: unknown;
   declare private _entries: StateMachineEntry[];
   declare private _selectedEntryId: string;
   declare private _format: EditorFormat;
@@ -358,9 +360,31 @@ export class StateMachinePanel extends LitElement {
     if (changed.has("hass") && this._editor) {
       this._editor.setDarkMode(this._isDarkMode());
     }
+    if (changed.has("route") && this._entries.length > 0) {
+      const requestedId = this._entryIdFromLocation();
+      if (
+        requestedId &&
+        requestedId !== this._selectedEntryId &&
+        this._entries.some((e) => e.entry_id === requestedId)
+      ) {
+        this._selectedEntryId = requestedId;
+        this._status = null;
+        this._syncEditorToSelected();
+      }
+    }
     if (this._entries.length > 0 && !this._editor) {
       this._mountEditor();
     }
+  }
+
+  private _entryIdFromLocation(): string | null {
+    return new URLSearchParams(window.location.search).get("entry_id");
+  }
+
+  private _updateLocationEntryId(entryId: string): void {
+    const url = new URL(window.location.href);
+    url.searchParams.set("entry_id", entryId);
+    window.history.replaceState(null, "", url.toString());
   }
 
   private _isDarkMode(): boolean {
@@ -390,7 +414,13 @@ export class StateMachinePanel extends LitElement {
         type: "state_machine/list_entries",
       });
       this._entries = res.entries ?? [];
+      const requestedId = this._entryIdFromLocation();
       if (
+        requestedId &&
+        this._entries.some((e) => e.entry_id === requestedId)
+      ) {
+        this._selectedEntryId = requestedId;
+      } else if (
         this._entries.length > 0 &&
         !this._entries.some((e) => e.entry_id === this._selectedEntryId)
       ) {
@@ -454,6 +484,7 @@ export class StateMachinePanel extends LitElement {
     const select = e.target as HTMLSelectElement;
     this._selectedEntryId = select.value;
     this._status = null;
+    this._updateLocationEntryId(select.value);
     this._syncEditorToSelected();
   }
 
