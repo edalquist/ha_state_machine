@@ -439,3 +439,106 @@ async def test_explicit_ignore_trigger_does_not_reset_timeout(
     assert idle_state is not None
     assert idle_state.state == "IDLE"
     assert idle_state.attributes[ATTR_PREVIOUS_STATE] == "TEST"
+
+
+async def test_wildcard_transitions_sensor_behavior(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Test wildcard transitions, overrides, and timeout cancellation on sensor."""
+    schema = {
+        "state": {"status": "OFF"},
+        "transitions": {
+            "*": {"power_off": "OFF"},
+            "OFF": {
+                "power_off": "",
+                "start": "RUNNING",
+                "timeout": {"after": 20, "to": "STANDBY"},
+            },
+            "RUNNING": {
+                "finish": "DONE",
+                "timeout": {"after": 10, "to": "DONE"},
+            },
+            "DONE": {},
+        },
+    }
+    await _setup_fsm(hass, schema, title="Washer", entry_id="washer-1")
+
+    initial = hass.states.get("sensor.washer")
+    assert initial is not None
+    assert initial.state == "OFF"
+    assert "*" not in initial.attributes[ATTR_OPTIONS]
+    assert initial.attributes[ATTR_OPTIONS] == ["OFF", "RUNNING", "STANDBY", "DONE"]
+    assert initial.attributes[ATTR_AVAILABLE_TRIGGERS] == ["start"]
+    off_deadline = initial.attributes[ATTR_TIMEOUT_AT]
+    assert off_deadline is not None
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SET_STATE,
+            {ATTR_ENTITY_ID: "sensor.washer", ATTR_STATE: "*"},
+            blocking=True,
+        )
+
+    # Explicit ignore in OFF suppresses '*' without resetting active timeout
+    freezer.tick(timedelta(seconds=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_TRIGGER,
+        {ATTR_ENTITY_ID: "sensor.washer", ATTR_TRIGGER: "power_off"},
+        blocking=True,
+    )
+    still_off = hass.states.get("sensor.washer")
+    assert still_off is not None
+    assert still_off.state == "OFF"
+    assert still_off.attributes[ATTR_PREVIOUS_STATE] is None
+    assert still_off.attributes[ATTR_TIMEOUT_AT] == off_deadline
+
+    # Transition to RUNNING, then fire wildcard 'power_off' to return to OFF
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_TRIGGER,
+        {ATTR_ENTITY_ID: "sensor.washer", ATTR_TRIGGER: "start"},
+        blocking=True,
+    )
+    running = hass.states.get("sensor.washer")
+    assert running is not None
+    assert running.state == "RUNNING"
+    assert running.attributes[ATTR_AVAILABLE_TRIGGERS] == ["finish", "power_off"]
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_TRIGGER,
+        {ATTR_ENTITY_ID: "sensor.washer", ATTR_TRIGGER: "power_off"},
+        blocking=True,
+    )
+    powered_off = hass.states.get("sensor.washer")
+    assert powered_off is not None
+    assert powered_off.state == "OFF"
+    assert powered_off.attributes[ATTR_PREVIOUS_STATE] == "RUNNING"
+
+    # Terminal state DONE also supports wildcard 'power_off'
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_SET_STATE,
+        {ATTR_ENTITY_ID: "sensor.washer", ATTR_STATE: "DONE"},
+        blocking=True,
+    )
+    done = hass.states.get("sensor.washer")
+    assert done is not None
+    assert done.attributes[ATTR_AVAILABLE_TRIGGERS] == ["power_off"]
+    assert done.attributes[ATTR_TIMEOUT_AT] is None
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_TRIGGER,
+        {ATTR_ENTITY_ID: "sensor.washer", ATTR_TRIGGER: "power_off"},
+        blocking=True,
+    )
+    after_done = hass.states.get("sensor.washer")
+    assert after_done is not None
+    assert after_done.state == "OFF"
+    assert after_done.attributes[ATTR_PREVIOUS_STATE] == "DONE"

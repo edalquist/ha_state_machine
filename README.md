@@ -29,6 +29,29 @@ A special `timeout` rule is supported on any state for time-based automatic tran
 - **Explicitly ignored trigger (`trigger: ""` or `trigger: null` / blank in YAML)**: Registers the trigger name as valid on the FSM while treating it as a no-op in that state. Firing it is silently ignored and does **not** reset active timeouts.
 - **Omitted vs. undefined triggers**: Triggers omitted from the current state (but defined elsewhere in the FSM) are also silently ignored without resetting timeouts, whereas triggers not defined anywhere in the FSM raise a validation error.
 
+#### Wildcard Transitions (`"*"`)
+
+Use `"*"` as a source state key under `transitions` to define global transitions that apply from any state without repeating them under every state:
+
+- State-specific transitions take precedence over `"*"` for that state.
+- State-specific explicit ignores (`""` or `null`) suppress a `"*"` transition in that state (without resetting active timeouts).
+- `timeout` rules are not supported under `"*"`, and `"*"` cannot be used as `state.status` or as a destination state.
+
+```yaml
+state:
+  status: OFF
+transitions:
+  "*":
+    power_off: OFF
+  OFF:
+    power_off: ""   # already off; ignore without resetting any timer
+    start: RUNNING
+  RUNNING:
+    pause: PAUSED
+  PAUSED:
+    resume: RUNNING
+```
+
 ### Example Config
 
 Tracks the state of a dryer starting up, running, and stopping. The automation sends `above`, `below`, and `middle` triggers based on the dryer's power consumption. Automatic transitions happen from `STARTING` to `RUNNING` after 1 second, from `STOPPING` to `DONE` after 2 minutes, and from `DONE` to `IDLE` after 15 seconds.
