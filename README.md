@@ -26,6 +26,18 @@ Creates helper sensors whose state is backed by a Finite State Machine (FSM), al
 4. Home Assistant stores the configuration in the helper's config entry options. You can update it anytime from the helper's **Configure** button.
 5. To test transitions manually, open **Developer Tools -> Actions**, select `state_machine.trigger` (or `state_machine.set_state`), target your `sensor.<name>` entity, and enter a trigger name.
 
+### Schema Validation & Editor Support
+
+When you submit a configuration in Home Assistant's **Configure** dialog, every validation issue found in the schema is listed with its exact path (such as `state.status` or `transitions.STARTING.timeout.after`).
+
+If you author or edit configurations in an external editor such as VS Code, you can get live autocompletion and schema validation using [`fsm.schema.json`](fsm.schema.json):
+
+- **JSON**: Add `"$schema": "./fsm.schema.json"` (or the raw GitHub URL `https://raw.githubusercontent.com/edalquist/ha_state_machine/main/fsm.schema.json`) to your JSON file, then remove `"$schema"` before pasting into Home Assistant if desired (Home Assistant ignores unknown top-level keys, while `fsm.schema.json` explicitly allows `"$schema"`).
+- **YAML**: Add a modeline at the top of your YAML file for the Red Hat YAML extension (`yaml-language-server`):
+  ```yaml
+  # yaml-language-server: $schema=https://raw.githubusercontent.com/edalquist/ha_state_machine/main/fsm.schema.json
+  ```
+
 Configured via a schema close to Node-RED's [Finite State Machine](https://flows.nodered.org/node/node-red-contrib-finite-statemachine) using either YAML or JSON in the integration config/options flow.
 
 A special `timeout` rule is supported on any state for time-based automatic transitions (`after` in seconds, `to` destination state). Terminal states with no outgoing transitions can be specified as `{}` or implicitly referenced as a destination state.

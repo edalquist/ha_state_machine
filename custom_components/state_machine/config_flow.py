@@ -21,7 +21,12 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import ObjectSelector
 
 from .const import CONF_NAME, CONF_SCHEMA, DOMAIN
-from .fsm import DEFAULT_FSM_SCHEMA, FsmValidationError, parse_fsm_schema
+from .fsm import (
+    DEFAULT_FSM_SCHEMA,
+    FsmValidationError,
+    format_validation_issues,
+    parse_fsm_schema,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +47,7 @@ class StateMachineConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Handle a flow initiated by the user."""
         errors: dict[str, str] = {}
+        validation_details = ""
 
         if user_input is not None:
             name = user_input[CONF_NAME].strip()
@@ -54,6 +60,7 @@ class StateMachineConfigFlow(ConfigFlow, domain=DOMAIN):
             except FsmValidationError as err:
                 _LOGGER.debug("FSM schema validation failed: %s", err)
                 errors[CONF_SCHEMA] = err.error_key
+                validation_details = format_validation_issues(err.issues)
 
             if not errors:
                 return self.async_create_entry(
@@ -70,6 +77,7 @@ class StateMachineConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=data_schema,
             errors=errors,
+            description_placeholders={"validation_details": validation_details},
         )
 
     @staticmethod
@@ -87,6 +95,7 @@ class OptionsFlowHandler(OptionsFlow):
     ) -> ConfigFlowResult:
         """Manage the options."""
         errors: dict[str, str] = {}
+        validation_details = ""
 
         if user_input is not None:
             schema = user_input[CONF_SCHEMA]
@@ -95,6 +104,7 @@ class OptionsFlowHandler(OptionsFlow):
             except FsmValidationError as err:
                 _LOGGER.debug("FSM schema validation failed: %s", err)
                 errors[CONF_SCHEMA] = err.error_key
+                validation_details = format_validation_issues(err.issues)
             else:
                 return self.async_create_entry(
                     title="",
@@ -115,4 +125,5 @@ class OptionsFlowHandler(OptionsFlow):
             step_id="init",
             data_schema=data_schema,
             errors=errors,
+            description_placeholders={"validation_details": validation_details},
         )

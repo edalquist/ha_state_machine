@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import patch
 
 from homeassistant import config_entries
@@ -22,6 +24,7 @@ async def test_user_flow_create_entry(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["errors"] == {}
+    assert result["description_placeholders"] == {"validation_details": ""}
 
     with patch(
         "custom_components.state_machine.async_setup_entry",
@@ -58,13 +61,45 @@ async def test_user_flow_validation_errors_and_recovery(hass: HomeAssistant) -> 
         CONF_NAME: "invalid_name",
         CONF_SCHEMA: "no_transitions",
     }
+    placeholders = result2["description_placeholders"]
+    assert placeholders is not None
+    assert "`transitions`" in placeholders["validation_details"]
+
+    # Empty name + valid schema leaves validation_details empty
+    result_name_only = await hass.config_entries.flow.async_configure(
+        result2["flow_id"],
+        {CONF_NAME: "   ", CONF_SCHEMA: TERMINAL_SCHEMA},
+    )
+    assert result_name_only["type"] is FlowResultType.FORM
+    assert result_name_only["errors"] == {CONF_NAME: "invalid_name"}
+    assert result_name_only["description_placeholders"] == {"validation_details": ""}
+
+    # Multi-error schema lists all offending paths
+    result_multi = await hass.config_entries.flow.async_configure(
+        result_name_only["flow_id"],
+        {
+            CONF_NAME: "Washer",
+            CONF_SCHEMA: {
+                "state": {"status": "*"},
+                "transitions": {"A": {"timeout": {"after": -1, "to": ""}}},
+            },
+        },
+    )
+    assert result_multi["type"] is FlowResultType.FORM
+    assert result_multi["errors"] == {CONF_SCHEMA: "no_state_or_status"}
+    multi_placeholders = result_multi["description_placeholders"]
+    assert multi_placeholders is not None
+    multi_details = multi_placeholders["validation_details"]
+    assert "`state.status`" in multi_details
+    assert "`transitions.A.timeout.after`" in multi_details
+    assert "`transitions.A.timeout.to`" in multi_details
 
     with patch(
         "custom_components.state_machine.async_setup_entry",
         return_value=True,
     ):
         result3 = await hass.config_entries.flow.async_configure(
-            result2["flow_id"],
+            result_multi["flow_id"],
             {CONF_NAME: "Washer", CONF_SCHEMA: TERMINAL_SCHEMA},
         )
 
@@ -90,6 +125,7 @@ async def test_options_flow_update_and_error_recovery(hass: HomeAssistant) -> No
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
+    assert result["description_placeholders"] == {"validation_details": ""}
 
     # Regression test: invalid schema must return step_id="init", NOT "user"
     result_err = await hass.config_entries.options.async_configure(
@@ -97,13 +133,20 @@ async def test_options_flow_update_and_error_recovery(hass: HomeAssistant) -> No
         user_input={
             CONF_SCHEMA: {
                 "state": {"status": "IDLE"},
-                "transitions": {"IDLE": {"timeout": {"after": -1, "to": "DONE"}}},
+                "transitions": {
+                    "IDLE": {"timeout": {"after": -1, "to": "*"}},
+                },
             }
         },
     )
     assert result_err["type"] is FlowResultType.FORM
     assert result_err["step_id"] == "init"
     assert result_err["errors"] == {CONF_SCHEMA: "invalid_timeout"}
+    err_placeholders = result_err["description_placeholders"]
+    assert err_placeholders is not None
+    err_details = err_placeholders["validation_details"]
+    assert "`transitions.IDLE.timeout.after`" in err_details
+    assert "`transitions.IDLE.timeout.to`" in err_details
 
     # Submitting valid schema after error must succeed cleanly
     result_ok = await hass.config_entries.options.async_configure(
@@ -117,3 +160,23 @@ async def test_options_flow_update_and_error_recovery(hass: HomeAssistant) -> No
     state = hass.states.get("sensor.dryer")
     assert state is not None
     assert state.state == "READY"
+
+
+def test_strings_and_translations_match() -> None:
+    """Test strings.json and translations/en.json stay synchronized."""
+    component_dir = (
+        Path(__file__).resolve().parent.parent / "custom_components" / "state_machine"
+    )
+    strings = json.loads((component_dir / "strings.json").read_text(encoding="utf-8"))
+    en = json.loads(
+        (component_dir / "translations" / "en.json").read_text(encoding="utf-8")
+    )
+    assert strings == en
+    assert (
+        strings["config"]["step"]["user"]["description"]
+        == "Create a Finite State Machine helper sensor.{validation_details}"
+    )
+    assert (
+        strings["options"]["step"]["init"]["description"]
+        == "Update the Finite State Machine configuration.{validation_details}"
+    )

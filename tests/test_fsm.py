@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import math
+import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,7 +13,9 @@ import pytest
 from custom_components.state_machine.fsm import (
     DEFAULT_FSM_SCHEMA,
     FsmValidationError,
+    FsmValidationIssue,
     StateMachine,
+    format_validation_issues,
     parse_fsm_schema,
 )
 
@@ -371,3 +376,133 @@ def test_parse_wildcard_invalid_schemas(bad_schema: Any, expected_key: str) -> N
     with pytest.raises(FsmValidationError) as exc_info:
         parse_fsm_schema(bad_schema)
     assert exc_info.value.error_key == expected_key
+
+
+def test_parse_collects_multiple_validation_issues() -> None:
+    """Test parse_fsm_schema collects all schema issues in one pass."""
+    bad_schema = {
+        "state": {"status": "*"},
+        "transitions": {
+            "*": {"timeout": {"after": 5, "to": "A"}},
+            "A": {
+                "go": 123,
+                "timeout": {"after": -2, "to": ""},
+            },
+        },
+    }
+
+    with pytest.raises(FsmValidationError) as exc_info:
+        parse_fsm_schema(bad_schema)
+
+    err = exc_info.value
+    assert err.error_key == err.issues[0].error_key == "no_state_or_status"
+    paths = [issue.path for issue in err.issues]
+    assert paths == [
+        "state.status",
+        "transitions.*.timeout",
+        "transitions.A.go",
+        "transitions.A.timeout.after",
+        "transitions.A.timeout.to",
+    ]
+    assert [issue.error_key for issue in err.issues] == [
+        "no_state_or_status",
+        "invalid_timeout",
+        "invalid_transitions",
+        "invalid_timeout",
+        "invalid_timeout",
+    ]
+
+
+def test_invalid_transitions_do_not_emit_spurious_no_transitions() -> None:
+    """Test failing transition entries do not also emit no_transitions."""
+    with pytest.raises(FsmValidationError) as exc_info:
+        parse_fsm_schema(
+            {
+                "state": {"status": "IDLE"},
+                "transitions": {"IDLE": {"go": 42}},
+            }
+        )
+
+    assert len(exc_info.value.issues) == 1
+    assert exc_info.value.issues[0].error_key == "invalid_transitions"
+    assert exc_info.value.issues[0].path == "transitions.IDLE.go"
+
+
+def test_format_validation_issues() -> None:
+    """Test formatting validation issues for empty and multi-issue lists."""
+    assert format_validation_issues([]) == ""
+
+    formatted = format_validation_issues(
+        [
+            FsmValidationIssue("no_state_or_status", "state.status", "Missing status"),
+            FsmValidationIssue("invalid_timeout", "transitions.A.timeout.after", "Bad"),
+        ]
+    )
+    assert formatted == (
+        "\n\n**Validation issues:**\n"
+        "- `state.status`: Missing status\n"
+        "- `transitions.A.timeout.after`: Bad"
+    )
+
+
+def test_standalone_json_schema_file() -> None:
+    """Test fsm.schema.json structure, regex patterns, and example validation."""
+    root = Path(__file__).resolve().parent.parent
+    schema = json.loads((root / "fsm.schema.json").read_text(encoding="utf-8"))
+
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    assert schema["required"] == ["state", "transitions"]
+    assert schema["additionalProperties"] is False
+
+    state_pattern = re.compile(schema["$defs"]["stateName"]["pattern"])
+    assert state_pattern.match("IDLE")
+    assert state_pattern.match("step_1")
+    assert not state_pattern.match("*")
+    assert not state_pattern.match("   ")
+
+    trigger_pattern = re.compile(
+        next(
+            iter(
+                schema["properties"]["transitions"]["properties"]["*"][
+                    "patternProperties"
+                ]
+            )
+        )
+    )
+    assert trigger_pattern.match("start")
+    assert not trigger_pattern.match("timeout")
+    assert not trigger_pattern.match("   ")
+
+    try:
+        import jsonschema  # type: ignore[import-untyped]
+    except ImportError:
+        return
+
+    example = json.loads((root / "example.json").read_text(encoding="utf-8"))
+    jsonschema.validate(instance=example, schema=schema)
+    jsonschema.validate(instance=DEFAULT_FSM_SCHEMA, schema=schema)
+    jsonschema.validate(instance=DRYER_SCHEMA, schema=schema)
+    jsonschema.validate(
+        instance={
+            "state": {"status": "OFF"},
+            "transitions": {
+                "*": {"power_off": "OFF"},
+                "OFF": {"power_off": "", "reset": None, "start": "ON"},
+            },
+        },
+        schema=schema,
+    )
+
+    for bad in (
+        {"state": {"status": "*"}, "transitions": {"A": {"go": "B"}}},
+        {
+            "state": {"status": "A"},
+            "transitions": {"*": {"timeout": {"after": 1, "to": "A"}}},
+        },
+        {
+            "state": {"status": "A"},
+            "transitions": {"A": {"timeout": {"after": 0, "to": "B"}}},
+        },
+    ):
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(instance=bad, schema=schema)

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/edalquist/ha_state_machine/main/fsm.schema.json",
+  "title": "Home Assistant State Machine Configuration",
+  "description": "Schema for Finite State Machine sensor configurations used by the ha_state_machine integration.",
+  "type": "object",
+  "required": ["state", "transitions"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema URI for editor validation."
+    },
+    "state": {
+      "type": "object",
+      "description": "Initial state configuration.",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/stateName",
+          "description": "Initial state name for the Finite State Machine (cannot be '*' or empty)."
+        }
+      }
+    },
+    "transitions": {
+      "type": "object",
+      "description": "Mapping of source state names (or '*' wildcard) to trigger transitions and optional timeouts.",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "*": {
+          "type": "object",
+          "description": "Wildcard transitions applied to all states unless overridden.",
+          "additionalProperties": false,
+          "properties": {
+            "timeout": false
+          },
+          "patternProperties": {
+            "^(?!timeout$).*\\S.*$": {
+              "$ref": "#/$defs/triggerDestination"
+            }
+          }
+        }
+      },
+      "patternProperties": {
+        "^(?!\\*$).*\\S.*$": {
+          "type": "object",
+          "description": "Transitions and optional timeout for this source state.",
+          "additionalProperties": false,
+          "properties": {
+            "timeout": {
+              "$ref": "#/$defs/timeoutRule"
+            }
+          },
+          "patternProperties": {
+            "^(?!timeout$).*\\S.*$": {
+              "$ref": "#/$defs/triggerDestination"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stateName": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!\\*$).*\\S.*$",
+      "description": "A non-empty, non-wildcard state name."
+    },
+    "triggerDestination": {
+      "description": "Destination state name, or empty string / null to explicitly ignore the trigger in this state.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/stateName"
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "timeoutRule": {
+      "type": "object",
+      "description": "Automatic time-based transition rule for a state.",
+      "required": ["after", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Delay in seconds before automatically transitioning."
+        },
+        "to": {
+          "$ref": "#/$defs/stateName",
+          "description": "Destination state when the timeout expires."
+        }
+      }
+    }
+  }
+}
