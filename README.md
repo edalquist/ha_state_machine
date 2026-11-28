@@ -18,6 +18,14 @@ Creates helper sensors whose state is backed by a Finite State Machine (FSM), al
 
 ## Configuration
 
+### Creating & Editing a State Machine
+
+1. Go to **Settings -> Devices & Services -> Helpers** and click **Create Helper -> State Machine**.
+2. Enter a **State Machine Name** (for example, `Dryer`, which creates `sensor.dryer`).
+3. Edit the **State Machine Configuration** directly in the UI—the editor starts pre-populated with a working YAML example and accepts either YAML or JSON.
+4. Home Assistant stores the configuration in the helper's config entry options. You can update it anytime from the helper's **Configure** button.
+5. To test transitions manually, open **Developer Tools -> Actions**, select `state_machine.trigger` (or `state_machine.set_state`), target your `sensor.<name>` entity, and enter a trigger name.
+
 Configured via a schema close to Node-RED's [Finite State Machine](https://flows.nodered.org/node/node-red-contrib-finite-statemachine) using either YAML or JSON in the integration config/options flow.
 
 A special `timeout` rule is supported on any state for time-based automatic transitions (`after` in seconds, `to` destination state). Terminal states with no outgoing transitions can be specified as `{}` or implicitly referenced as a destination state.
@@ -166,6 +174,27 @@ actions:
                 mode: only_home_then_away
 mode: queued
 max: 10
+```
+
+## Debug Logging
+
+Because State Machine helpers are created under **Helpers**, debug logging is configured via Home Assistant's `logger` integration rather than a per-device integration toggle.
+
+Add to `configuration.yaml`:
+
+```yaml
+logger:
+  default: info
+  logs:
+    custom_components.state_machine: debug
+```
+
+Or enable it temporarily without restarting via **Developer Tools -> Actions** using `logger.set_level`:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.state_machine: debug
 ```
 
 ## Related Software

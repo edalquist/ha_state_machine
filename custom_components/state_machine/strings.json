@@ -13,7 +13,7 @@
       "user": {
         "data": {
           "name": "State Machine Name",
-          "schema": "State Machine Schema"
+          "schema": "State Machine Configuration"
         },
         "data_description": {
           "schema": "Define the initial state ('state.status') and 'transitions' map in YAML or JSON format."
@@ -43,13 +43,13 @@
     "step": {
       "init": {
         "data": {
-          "schema": "State Machine Schema"
+          "schema": "State Machine Configuration"
         },
         "data_description": {
           "schema": "Define the initial state ('state.status') and 'transitions' map in YAML or JSON format."
         },
-        "description": "Update the Finite State Machine schema.",
-        "title": "Configure State Machine Schema"
+        "description": "Update the Finite State Machine configuration.",
+        "title": "Configure State Machine"
       }
     }
   },
