@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0](https://github.com/edalquist/ha_state_machine/compare/2.1.0...2.2.0) (2026-11-29)
+
+
+### Added
+
+* add custom config panel with live JSON Schema editor and diagram ([b956483](https://github.com/edalquist/ha_state_machine/commit/b956483e0569afefd58afe2411a6c7bab95cf037))
+* add State Machine Editor panel with live JSON Schema validation and state diagram ([815f89c](https://github.com/edalquist/ha_state_machine/commit/815f89cfebdc156494576cbfb9f8c9461496555a))
+* link to State Machine Editor panel from config and options dialogs ([a03f9f7](https://github.com/edalquist/ha_state_machine/commit/a03f9f7748bd5ebc52185b0f55f2e0e4e1822f29))
+* report detailed multi-error FSM schema validation and add JSON Schema ([ebc4686](https://github.com/edalquist/ha_state_machine/commit/ebc46866c75841812ee90a2a8b8fe5649b44e40b))
+* report detailed multi-error FSM schema validation and add JSON Schema ([a84ab98](https://github.com/edalquist/ha_state_machine/commit/a84ab988945f26260d52e8efc01e975c74aab1c1))
+
+
+### Fixed
+
+* **deps:** update js-yaml to v5 and vite to v8 ([f37bc55](https://github.com/edalquist/ha_state_machine/commit/f37bc55ec7bf1dc02dc7ce16bc5f5ad870f48c62))
+* **deps:** update js-yaml to v5 and vite to v8 ([7d13e78](https://github.com/edalquist/ha_state_machine/commit/7d13e7884a1722cd4aa0a4d9014f7909946ee8c2))
+* ensure HA 2025.10+ panel compatibility and set HACS version floor ([b2439c9](https://github.com/edalquist/ha_state_machine/commit/b2439c99c3fc2457209405a192169374aa87399d))
+* resolve Lit reactive property shadowing and add panel sidebar entry ([0a9a909](https://github.com/edalquist/ha_state_machine/commit/0a9a909329b544dd74b29a4afb6a13ac671dba2e))
+* serialize custom panel registration across concurrent entry setups ([36a4981](https://github.com/edalquist/ha_state_machine/commit/36a498171f6b535b856c52a2fbcbf0a6793ac24d))
+* update State Machine Editor hint text in create flow ([f0980cf](https://github.com/edalquist/ha_state_machine/commit/f0980cfd2c973d06b54bf8f2d6d04534aca99650))
+* use high-contrast theme-aware CodeMirror syntax colors ([647decd](https://github.com/edalquist/ha_state_machine/commit/647decdd2ff37820a57964d5b784b5a67b4d476c))
+
 ## [2.1.0](https://github.com/edalquist/ha_state_machine/compare/2.0.1...2.1.0) (2026-11-28)
 
 
