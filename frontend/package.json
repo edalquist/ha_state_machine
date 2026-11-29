@@ -18,7 +18,7 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.35.3",
     "codemirror-json-schema": "^0.8.0",
-    "js-yaml": "^4.1.0",
+    "js-yaml": "^5.0.0",
     "lit": "^3.2.1"
   },
   "devDependencies": {
