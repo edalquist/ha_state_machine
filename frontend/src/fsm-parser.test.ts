@@ -27,6 +27,11 @@ describe("fsm-parser", () => {
     expect(parseDocument(yamlText, "yaml")).toEqual(DRYER_SCHEMA);
   });
 
+  it("throws on empty YAML documents", () => {
+    expect(() => parseDocument("", "yaml")).toThrow();
+    expect(() => parseDocument("   \n# comment\n", "yaml")).toThrow();
+  });
+
   it("validates a complete schema and discovers states and timeouts", () => {
     const res = validateFsmSchema(DRYER_SCHEMA);
     expect(res.issues).toEqual([]);
