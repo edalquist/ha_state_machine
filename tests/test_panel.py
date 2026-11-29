@@ -100,7 +100,7 @@ async def test_concurrent_setup_registers_panel_once(hass: HomeAssistant) -> Non
     await hass.async_block_till_done()
 
     assert results == [True, True]
-    assert frontend.async_panel_exists(hass, DOMAIN)
+    assert DOMAIN in hass.data.get(frontend.DATA_PANELS, {})
 
 
 async def test_ws_list_entries_and_save_schema(

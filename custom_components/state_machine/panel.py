@@ -126,7 +126,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
             )
             hass.data[DATA_STATIC_REGISTERED] = True
 
-        if not frontend.async_panel_exists(hass, DOMAIN):
+        if DOMAIN not in hass.data.get(frontend.DATA_PANELS, {}):
             version_hash = await hass.async_add_executor_job(
                 _compute_bundle_hash, FRONTEND_DIR / PANEL_FILENAME
             )
@@ -147,4 +147,4 @@ async def async_register_panel(hass: HomeAssistant) -> None:
 def async_unregister_panel(hass: HomeAssistant) -> None:
     """Remove the custom config panel when no entries remain loaded."""
     if DOMAIN in hass.data.get(frontend.DATA_PANELS, {}):
-        frontend.async_remove_panel(hass, DOMAIN, warn_if_unknown=False)
+        frontend.async_remove_panel(hass, DOMAIN)
