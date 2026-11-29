@@ -64,7 +64,7 @@ async def test_user_flow_create_entry(hass: HomeAssistant) -> None:
     )
     assert result_existing["description_placeholders"] == {
         "editor_hint": (
-            " You can also edit existing helpers in the "
+            " You can view state machine graphs and edit existing helpers in the "
             "[State Machine Editor](/state_machine)."
         ),
         "validation_details": "",

@@ -75,7 +75,7 @@ class StateMachineConfigFlow(ConfigFlow, domain=DOMAIN):
         data_schema = self.add_suggested_values_to_schema(USER_SCHEMA, suggested)
         has_entries = bool(self.hass.config_entries.async_entries(DOMAIN))
         editor_hint = (
-            " You can also edit existing helpers in the "
+            " You can view state machine graphs and edit existing helpers in the "
             "[State Machine Editor](/state_machine)."
             if has_entries
             else " Once created, you can also edit and preview it in the "
