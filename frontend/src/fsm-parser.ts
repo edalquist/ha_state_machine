@@ -1,4 +1,4 @@
-import yaml from "js-yaml";
+import { dump, load } from "js-yaml";
 
 export type EditorFormat = "yaml" | "json";
 
@@ -38,7 +38,7 @@ export function parseDocument(text: string, format: EditorFormat): unknown {
   if (format === "json") {
     return JSON.parse(text);
   }
-  const loaded = yaml.load(text);
+  const loaded = load(text);
   if (loaded === undefined) {
     throw new Error("YAML document is empty");
   }
@@ -49,11 +49,10 @@ export function serializeDocument(schema: unknown, format: EditorFormat): string
   if (format === "json") {
     return JSON.stringify(schema, null, 2);
   }
-  return yaml.dump(schema, {
+  return dump(schema, {
     indent: 2,
     lineWidth: 100,
     noRefs: true,
-    sortKeys: false,
   });
 }
 

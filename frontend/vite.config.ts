@@ -2,7 +2,7 @@ import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 function shimCodemirrorMarkdown(): Plugin {
-  const shimPath = path.resolve(__dirname, "src/markdown-shim.ts");
+  const shimPath = path.resolve(import.meta.dirname, "src/markdown-shim.ts");
   return {
     name: "shim-codemirror-markdown",
     enforce: "pre",
@@ -30,9 +30,9 @@ export default defineConfig({
     },
     outDir: "../custom_components/state_machine/frontend",
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        inlineDynamicImports: true,
+        codeSplitting: false,
       },
     },
   },
