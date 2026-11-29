@@ -73,11 +73,22 @@ class StateMachineConfigFlow(ConfigFlow, domain=DOMAIN):
             user_input if user_input is not None else {CONF_SCHEMA: DEFAULT_FSM_SCHEMA}
         )
         data_schema = self.add_suggested_values_to_schema(USER_SCHEMA, suggested)
+        has_entries = bool(self.hass.config_entries.async_entries(DOMAIN))
+        editor_hint = (
+            " You can view state machine graphs and edit existing helpers in the "
+            "[State Machine Editor](/state_machine)."
+            if has_entries
+            else " Once created, you can also edit and preview it in the "
+            "**State Machines** sidebar panel."
+        )
         return self.async_show_form(
             step_id="user",
             data_schema=data_schema,
             errors=errors,
-            description_placeholders={"validation_details": validation_details},
+            description_placeholders={
+                "editor_hint": editor_hint,
+                "validation_details": validation_details,
+            },
         )
 
     @staticmethod
@@ -125,5 +136,8 @@ class OptionsFlowHandler(OptionsFlow):
             step_id="init",
             data_schema=data_schema,
             errors=errors,
-            description_placeholders={"validation_details": validation_details},
+            description_placeholders={
+                "editor_url": f"/state_machine?entry_id={self.config_entry.entry_id}",
+                "validation_details": validation_details,
+            },
         )

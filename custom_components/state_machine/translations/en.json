@@ -18,7 +18,7 @@
         "data_description": {
           "schema": "Define the initial state ('state.status') and 'transitions' map in YAML or JSON format."
         },
-        "description": "Create a Finite State Machine helper sensor.{validation_details}",
+        "description": "Create a Finite State Machine helper sensor.{editor_hint}{validation_details}",
         "title": "Configure State Machine"
       }
     }
@@ -48,7 +48,7 @@
         "data_description": {
           "schema": "Define the initial state ('state.status') and 'transitions' map in YAML or JSON format."
         },
-        "description": "Update the Finite State Machine configuration.{validation_details}",
+        "description": "Update the Finite State Machine configuration here, or open it in the [State Machine Editor]({editor_url}) for live schema validation and a state diagram.{validation_details}",
         "title": "Configure State Machine"
       }
     }

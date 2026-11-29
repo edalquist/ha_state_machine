@@ -28,7 +28,12 @@ Creates helper sensors whose state is backed by a Finite State Machine (FSM), al
 
 ### Schema Validation & Editor Support
 
-When you submit a configuration in Home Assistant's **Configure** dialog, every validation issue found in the schema is listed with its exact path (such as `state.status` or `transitions.STARTING.timeout.after`).
+In addition to the standard helper dialog, the integration registers a built-in **State Machine Editor** panel (accessible via **Settings -> Devices & Services -> State Machine -> Configure** or `/state_machine`) featuring:
+
+- Live YAML and JSON editing with `fsm.schema.json` validation squiggles, hover tooltips, and autocompletion.
+- A live read-only state diagram preview updating as you edit.
+
+When you submit a configuration in Home Assistant's standard helper setup dialog, every validation issue found in the schema is also listed with its exact path (such as `state.status` or `transitions.STARTING.timeout.after`).
 
 If you author or edit configurations in an external editor such as VS Code, you can get live autocompletion and schema validation using [`fsm.schema.json`](fsm.schema.json):
 
@@ -214,3 +219,15 @@ data:
 ### hasmtools
 
 [Hasmtools](https://github.com/mutax/hasmtools) is a small python utility to visualize the state machine and convert the JSON configuration to/from YAML, started as a simple proof of concept. Code and examples are available on [GitHub](https://github.com/mutax/hasmtools) and the package can be found on [PyPI](https://pypi.org/project/hasmtools/).
+
+## Development
+
+To rebuild the bundled frontend editor (`custom_components/state_machine/frontend/state-machine-panel.js`) after modifying files in `frontend/src/`:
+
+```bash
+cd frontend
+npm ci
+npm run typecheck
+npm test
+npm run build
+```

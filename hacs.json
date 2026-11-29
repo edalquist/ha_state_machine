@@ -1,3 +1,4 @@
 {
-  "name": "State Machine"
+  "name": "State Machine",
+  "homeassistant": "2025.10.0"
 }

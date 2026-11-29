@@ -24,7 +24,13 @@ async def test_user_flow_create_entry(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["errors"] == {}
-    assert result["description_placeholders"] == {"validation_details": ""}
+    assert result["description_placeholders"] == {
+        "editor_hint": (
+            " Once created, you can also edit and preview it in the "
+            "**State Machines** sidebar panel."
+        ),
+        "validation_details": "",
+    }
 
     with patch(
         "custom_components.state_machine.async_setup_entry",
@@ -42,6 +48,27 @@ async def test_user_flow_create_entry(hass: HomeAssistant) -> None:
     assert result2["version"] == 2
     assert result2["minor_version"] == 1
     assert len(mock_setup.mock_calls) == 1
+
+    # When an entry already exists, user flow links directly to the editor panel
+    existing = MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        minor_version=1,
+        title="Dryer",
+        data={},
+        options={CONF_SCHEMA: DRYER_SCHEMA},
+    )
+    existing.add_to_hass(hass)
+    result_existing = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    assert result_existing["description_placeholders"] == {
+        "editor_hint": (
+            " You can view state machine graphs and edit existing helpers in the "
+            "[State Machine Editor](/state_machine)."
+        ),
+        "validation_details": "",
+    }
 
 
 async def test_user_flow_validation_errors_and_recovery(hass: HomeAssistant) -> None:
@@ -72,7 +99,8 @@ async def test_user_flow_validation_errors_and_recovery(hass: HomeAssistant) -> 
     )
     assert result_name_only["type"] is FlowResultType.FORM
     assert result_name_only["errors"] == {CONF_NAME: "invalid_name"}
-    assert result_name_only["description_placeholders"] == {"validation_details": ""}
+    assert result_name_only["description_placeholders"] is not None
+    assert result_name_only["description_placeholders"]["validation_details"] == ""
 
     # Multi-error schema lists all offending paths
     result_multi = await hass.config_entries.flow.async_configure(
@@ -125,7 +153,10 @@ async def test_options_flow_update_and_error_recovery(hass: HomeAssistant) -> No
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
-    assert result["description_placeholders"] == {"validation_details": ""}
+    assert result["description_placeholders"] == {
+        "editor_url": f"/state_machine?entry_id={entry.entry_id}",
+        "validation_details": "",
+    }
 
     # Regression test: invalid schema must return step_id="init", NOT "user"
     result_err = await hass.config_entries.options.async_configure(
@@ -174,9 +205,12 @@ def test_strings_and_translations_match() -> None:
     assert strings == en
     assert (
         strings["config"]["step"]["user"]["description"]
-        == "Create a Finite State Machine helper sensor.{validation_details}"
+        == "Create a Finite State Machine helper sensor."
+        "{editor_hint}{validation_details}"
     )
     assert (
         strings["options"]["step"]["init"]["description"]
-        == "Update the Finite State Machine configuration.{validation_details}"
+        == "Update the Finite State Machine configuration here, or open it in the "
+        "[State Machine Editor]({editor_url}) for live schema validation and a "
+        "state diagram.{validation_details}"
     )
