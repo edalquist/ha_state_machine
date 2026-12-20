@@ -1,6 +1,8 @@
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# Ensure homeassistant aliases httpx2 before pytest11 entry points (e.g. respx) import httpx.
+addopts = ["-p", "homeassistant"]
 
 [tool.ruff]
 target-version = "py314"

@@ -10,6 +10,9 @@
     "dependencies"
   ],
   "semanticCommits": "enabled",
+  "gitIgnoredAuthors": [
+    "41898282+github-actions[bot]@users.noreply.github.com"
+  ],
   "packageRules": [
     {
       "description": "Tag runtime Home Assistant manifest dependency updates as fix(deps) so Release Please cuts a patch release",
