@@ -16,5 +16,5 @@
   "integration_type": "helper",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/edalquist/ha_state_machine/issues",
-  "version": "2.1.0"
+  "version": "2.2.0"
 }
